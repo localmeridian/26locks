@@ -1,7 +1,7 @@
 # Deploying 26 Locks
 
 Live at **https://localmeridian.net/26locks/** since 2026-11-06, first by Wrangler, then by Workers Builds on each
-push to `main` (preview builds off). Kept out of search by `X-Robots-Tag: noindex` in `_headers`.
+push to `main` (preview builds off). Open to search engines since 2026-11-16, when the `X-Robots-Tag: noindex` line left `_headers`.
 
 
 The site is set up the same way as `localmeridian/sidereal` and `localmeridian/sigil`: a static-assets-only Cloudflare
@@ -73,10 +73,9 @@ npm run build && npx wrangler deploy
 
 ## Decisions for the owner
 
-- **Search engines.** The Atlas pages are indexable; every page in `localmeridian/site` is `noindex`. To keep the Atlas
-  out of search for now, make `noindex` default to `true` in `src/layouts/Base.astro` and leave the sitemap unsubmitted.
-  If it stays indexable, submit `https://localmeridian.net/26locks/sitemap.xml` in Search Console: crawlers only read
-  `robots.txt` at the domain root, so this site can't announce its sitemap there.
+- **Search engines.** Decided 2026-11-16: the Atlas is open to search (the home page in `localmeridian/site` stays
+  `noindex` for now). Still to do, if wanted: submit `https://localmeridian.net/26locks/sitemap.xml` in Search Console.
+  Crawlers only read `robots.txt` at the domain root, so this site can't announce its sitemap there.
 - **Owner's name.** The site doesn't name the owner, which matches the rule in `localmeridian/site`.
 
 ## Keeping it right

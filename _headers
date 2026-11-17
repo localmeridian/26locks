@@ -1,9 +1,8 @@
 # Cloudflare static-asset headers, copied to dist/ by `npm run build`.
 # Hashed build files never change, so they are kept for a year. The figure art keeps
-# its name between builds, so it is kept for a day. Kept out of search engines for now, like the
-# rest of localmeridian.net; drop the X-Robots-Tag line to let them in.
+# its name between builds, so it is kept for a day. Search engines are let in (since 2026-11-16);
+# an `X-Robots-Tag: noindex` line under /26locks/* would keep them out again.
 /26locks/*
-  X-Robots-Tag: noindex
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 /26locks/_astro/*
