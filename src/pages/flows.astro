@@ -42,9 +42,25 @@ const smooth = (pts: Pt[]) => {
   }
   return d;
 };
-const mcvPath: Partial<Record<PlateId, Pt[]>> = { front: [[200, 36], [200, 481]], back: [[200, 445], [200, 36]] };
+// The left Mediator has one hand on the figure, so it too gets its own course, after C02
+// and read against the figure: left 3, down the back of the left arm to the little finger,
+// up the front of the arm through 19, across at right 13. C02 goes on down "the outer leg"
+// without saying which, so the rest is not drawn. Each list is one stretch of the line; it
+// breaks where the course passes between front and back.
+const ownPaths: Record<string, Partial<Record<PlateId, Pt[][]>>> = {
+  mcv: { front: [[[200, 36], [200, 481]]], back: [[[200, 445], [200, 36]]] },
+  mediator: {
+    back: [
+      [[172, 198], [112, 210], [86, 280], [76, 350], [70, 425], [68, 497], [80, 562]],
+    ],
+    front: [
+      [[318, 562], [330, 505], [334, 430], [336, 356], [296, 284], [236, 252], [164, 245]],
+    ],
+  },
+};
 const currents = (plate: PlateId) => drawnFlows.map((f) => {
-  if (f.id === 'mcv') return { flow: f.id, d: smooth(mcvPath[plate] ?? []) };
+  const own = ownPaths[f.id];
+  if (own) return { flow: f.id, d: (own[plate] ?? []).map(smooth).join(' ') };
   const pts: Pt[] = [];
   const last: Record<string, string> = {};
   f.steps.forEach((st) => (['right', 'left'] as const).forEach((h) => {
@@ -169,6 +185,7 @@ const flowData = drawnFlows.map((f) => ({ id: f.id, steps: f.steps.length, feet:
                 ))}
               </ol>
               {f.variants && <p class="variants"><strong>Variants.</strong> {f.variants}</p>}
+              {f.course && <p class="variants"><strong>The light.</strong> {f.course}</p>}
               <p class="meta"><span class="conf" title="How well the sources agree on these steps">Source agreement: {f.confidence}</span> <SourceKeys keys={f.sources} /></p>
             </article>
           ))}

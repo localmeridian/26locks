@@ -20,6 +20,8 @@ export interface DrawnFlow {
   purpose: string;
   steps: Step[];
   variants?: string;
+  /** Where the light on the drawings comes from, when it is not just the hands' order. */
+  course?: string;
   sources: string[];
   confidence: string;
 }
@@ -89,6 +91,7 @@ export const drawnFlows: DrawnFlow[] = [
     group: 'The Trinity',
     purpose: 'Runs diagonally, mediating between left and right and keeping both in tune with the Main Central. Burmeister calls this energy the cause of disharmony. This simple daily sequence serves the Supervisor and the Mediator together.',
     variants: undefined,
+    course: 'Burmeister’s books don’t draw the Mediator’s course. The light follows one practitioner’s study notes: from left 3 down the arm to the little finger, up through 19 and across at right 13. The notes then go down “the outer leg” without saying which, so that part isn’t drawn.',
     steps: [
       { left: text('left thumb over the left ring fingernail, making a circle'), note: 'For clearing the chest.' },
       { left: text('left thumb over the left ring fingernail, making a circle'), right: { label: 'over the left shoulder, like a coat hanger', at: selSpot(3, 'L') }, note: 'For the rising energy.' },

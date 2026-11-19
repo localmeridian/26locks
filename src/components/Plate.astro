@@ -18,12 +18,17 @@ interface Props {
   interactive?: boolean;
   /** Label the person's own right and left beside the head (front and back views). */
   sides?: boolean;
+  /** Name each lock in a column beside the drawing, with a line to it. Bilateral locks
+   *  are labelled once, on the side nearer the column. */
+  labels?: 'left' | 'right';
 }
-const { plate, sels, currents = false, only, focus, label, class: cls, interactive = true, sides = false } = Astro.props;
+const { plate, sels, currents = false, only, focus, label, class: cls, interactive = true, sides = false, labels } = Astro.props;
 
 const isFigure = plate === 'front' || plate === 'back';
 const [W, H] = isFigure ? [FIG_W, FIG_H] : plate === 'sole' ? [SOLE_W, SOLE_H] : [FOOT_W, FOOT_H];
-const vb = `0 0 ${W} ${H}`;
+// Room for the label column, in the drawing's own units; the type is sized to match.
+const LW = labels ? (isFigure ? 350 : plate === 'sole' ? 300 : 210) : 0;
+const vb = labels === 'left' ? `${-LW} 0 ${W + LW} ${H}` : `0 0 ${W + LW} ${H}`;
 
 const byN = new Map(sels.map((s) => [s.n, s]));
 type Marker = { n: number; x: number; y: number; depth: number; side: 'a' | 'b'; lens?: string };
@@ -45,6 +50,25 @@ for (const [k, list] of Object.entries(positions)) {
 // Draw the focused lock last so it sits on top.
 markers.sort((a, b) => (a.n === focus ? 1 : 0) - (b.n === focus ? 1 : 0));
 const r = isFigure ? 13.5 : plate === 'sole' ? 10 : 11;
+// One label per lock, stacked in its column in body order, spread so none overlap.
+type Callout = { n: number; name: string; x: number; y: number; ly: number; depth: number };
+const callouts: Callout[] = [];
+if (labels) {
+  const best = new Map<number, Marker>();
+  for (const m of markers) {
+    if (m.lens && !m.lens.includes('jsj')) continue;
+    const b = best.get(m.n);
+    if (!b || (labels === 'left' ? m.x < b.x : m.x > b.x)) best.set(m.n, m);
+  }
+  const list = [...best.values()].sort((a, b) => a.y - b.y);
+  const gap = isFigure ? 44 : plate === 'sole' ? 36 : 22;
+  const pad = gap / 2;
+  const ly = list.map((m) => m.y);
+  for (let i = 0; i < ly.length; i++) ly[i] = Math.max(ly[i], i ? ly[i - 1] + gap : pad);
+  for (let i = ly.length - 1; i >= 0; i--) ly[i] = Math.max(pad, Math.min(ly[i], i < ly.length - 1 ? ly[i + 1] - gap : H - pad));
+  list.forEach((m, i) => callouts.push({ n: m.n, name: byN.get(m.n)!.name, x: m.x, y: m.y, ly: ly[i], depth: m.depth }));
+}
+const lockBase = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/lock`;
 const uid = `p-${plate}-${Math.random().toString(36).slice(2, 7)}`;
 // The figure is rendered art (scripts/figure): a silhouette and contour lines that take
 // their colour from the theme, and a shading mask laid over the body in ink.
@@ -78,6 +102,22 @@ const art = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/figure/${plate}`;
     )}
 
     <slot />
+    {callouts.length > 0 && (
+      <g class:list={['callouts', labels]}>
+        {callouts.map((c) => {
+          const edge = labels === 'left' ? -10 : W + 10;
+          const knee = labels === 'left' ? Math.min(c.x - r * 1.6, 6) : Math.max(c.x + r * 1.6, W - 6);
+          return (
+            <a href={`${lockBase}/${c.n}/`} class:list={['co', `d${c.depth}`]} data-n={c.n}>
+              <path class="co-line" d={`M ${c.x} ${c.y} L ${knee} ${c.ly} L ${edge} ${c.ly}`} />
+              <text class="co-t" x={edge + (labels === 'left' ? -6 : 6)} y={c.ly} dy=".35em">
+                {labels === 'left' ? <>{c.name}<tspan class="co-n" dx="8">{c.n}</tspan></> : <><tspan class="co-n">{c.n}</tspan><tspan dx="8">{c.name}</tspan></>}
+              </text>
+            </a>
+          );
+        })}
+      </g>
+    )}
     {sides && isFigure && (
       <g class="sides" aria-hidden="true">
         <text x="70" y="60">{plate === 'front' ? 'Right' : 'Left'}</text>
@@ -135,6 +175,18 @@ const art = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/figure/${plate}`;
   .cur-pulse { stroke-width: 5; opacity: .7; stroke-dasharray: 5 95; animation: travel 5s linear infinite; }
   @keyframes travel { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
   @media (prefers-reduced-motion: reduce) { .cur-glow, .cur-pulse { animation: none; stroke-dasharray: none; opacity: .2; } }
+
+  /* Named callouts beside the drawing */
+  .co { --d: var(--ink-3); text-decoration: none; }
+  .co.d1 { --d: var(--d1); } .co.d2 { --d: var(--d2); } .co.d3 { --d: var(--d3); } .co.d4 { --d: var(--d4); } .co.d5 { --d: var(--d5); }
+  .co-line { fill: none; stroke: var(--d); stroke-width: 1; opacity: .55; vector-effect: non-scaling-stroke; transition: opacity .2s; }
+  .co-t { font: 500 26px/1 var(--serif); fill: var(--ink); dominant-baseline: auto; }
+  .left .co-t { text-anchor: end; }
+  .co-n { font: 700 .72em var(--sans); fill: var(--d); }
+  .plate-medial .co-t, .plate-lateral .co-t { font-size: 15px; }
+  .plate-sole .co-t { font-size: 26px; }
+  .co:hover .co-t, .co:focus-visible .co-t { fill: var(--d); text-decoration: underline; text-underline-offset: 3px; }
+  .co:hover .co-line, .co:focus-visible .co-line { opacity: 1; }
 
   /* markers */
   .sides text { font: 600 13px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; fill: var(--ink-3); text-anchor: middle; }
