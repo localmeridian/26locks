@@ -2,6 +2,11 @@
 # build fails. It does report each build back here as a check run, so this
 # waits for that check and fails if it did. GitHub then emails about the
 # failed workflow, which is the alert.
+#
+# Builds run one at a time. When several pushes land close together, Cloudflare
+# skips the ones in the middle and builds the newest, which contains them. A
+# skipped commit never gets a check, so once a newer commit has one, this stops
+# and passes: the newer commit's own run reports how that build went.
 name: Cloudflare build
 on:
   push:
@@ -12,7 +17,7 @@ permissions:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Wait for the Workers Builds check
         env:
@@ -20,7 +25,24 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          for i in $(seq 1 60); do
+          # The newest commit on main after this one that Cloudflare has built
+          # or is building, if there is one.
+          newer() {
+            gh api graphql -f owner="${REPO%/*}" -f name="${REPO#*/}" -f query='
+              query($owner: String!, $name: String!) {
+                repository(owner: $owner, name: $name) {
+                  defaultBranchRef { target { ... on Commit {
+                    history(first: 50) { nodes { oid
+                      checkSuites(first: 10) { nodes { app { slug } checkRuns(first: 1) { totalCount } } }
+                    } }
+                  } } }
+                }
+              }' --jq '.data.repository.defaultBranchRef.target.history.nodes
+                | .[0:(map(.oid) | index(env.SHA))]
+                | map(select(any(.checkSuites.nodes[]; .app.slug == "cloudflare-workers-and-pages" and .checkRuns.totalCount > 0)))
+                | .[0].oid // empty'
+          }
+          for i in $(seq 1 100); do
             line=$(gh api "repos/$REPO/commits/$SHA/check-runs" \
               --jq '.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages") | "\(.status) \(.conclusion) \(.html_url)"' | head -1)
             set -- $line
@@ -30,6 +52,13 @@ jobs:
               echo "::error::Cloudflare Workers build $2 — see $3"
               exit 1
             fi
+            if [ -z "$1" ]; then
+              by=$(newer) || by=""
+              if [ -n "$by" ]; then
+                echo "Skipped by Cloudflare: the newer commit $by is being built instead"
+                exit 0
+              fi
+            fi
             echo "waiting (${1:-not started})…"; sleep 15
           done
-          echo "::error::No Cloudflare build result after 15 minutes"; exit 1
+          echo "::error::No Cloudflare build result after 25 minutes"; exit 1
